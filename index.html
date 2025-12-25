@@ -1,0 +1,671 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pitch Movement Drivers: Spin Axis, Magnus, SSW</title>
+    <style>
+      :root {
+        --bg: #0b1418;
+        --bg-2: #16262d;
+        --panel: #f1ece4;
+        --ink: #0f1d24;
+        --accent: #f04f2b;
+        --accent-2: #21a3a0;
+        --accent-3: #f0b429;
+        --muted: #5a6b73;
+        --grid: rgba(241, 236, 228, 0.08);
+        --shadow: rgba(6, 12, 16, 0.32);
+        --panel-edge: rgba(15, 29, 36, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Bahnschrift", "Franklin Gothic Medium", "Segoe UI", sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(900px 700px at 15% 10%, #1f323b 0%, transparent 60%),
+          linear-gradient(140deg, var(--bg) 0%, var(--bg-2) 100%);
+        min-height: 100vh;
+      }
+
+      .page {
+        max-width: 1220px;
+        margin: 0 auto;
+        padding: 28px 22px 56px;
+      }
+
+      header {
+        color: #f6f1ea;
+        display: grid;
+        gap: 6px;
+        margin-bottom: 22px;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: clamp(26px, 3.2vw, 40px);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      header p {
+        margin: 0;
+        max-width: 760px;
+        color: rgba(246, 241, 234, 0.82);
+        line-height: 1.5;
+        font-size: 15px;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(280px, 620px) minmax(260px, 1fr);
+        gap: 24px;
+      }
+
+      .card {
+        background: var(--panel);
+        border-radius: 18px;
+        box-shadow: 0 18px 45px var(--shadow);
+        padding: 20px;
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--panel-edge);
+      }
+
+      .card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: linear-gradient(45deg, var(--grid) 1px, transparent 1px),
+          linear-gradient(-45deg, var(--grid) 1px, transparent 1px);
+        background-size: 36px 36px;
+        opacity: 0.18;
+        pointer-events: none;
+      }
+
+      .viz {
+        position: relative;
+        z-index: 1;
+        min-height: 420px;
+      }
+
+      .badge {
+        position: absolute;
+        top: 16px;
+        right: 18px;
+        z-index: 2;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(15, 29, 36, 0.08);
+        color: var(--muted);
+      }
+
+      .controls {
+        display: grid;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .control {
+        display: grid;
+        gap: 6px;
+      }
+
+      .control label {
+        font-weight: 600;
+        color: var(--ink);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      .control input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+      }
+
+      .control select {
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(18, 32, 41, 0.2);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        background: #fff;
+      }
+
+      .control button {
+        padding: 9px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(18, 32, 41, 0.2);
+        background: #ffffff;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        cursor: pointer;
+      }
+
+      .control button:hover {
+        background: rgba(15, 29, 36, 0.06);
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .readout {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .readout div {
+        background: rgba(18, 32, 41, 0.06);
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(15, 29, 36, 0.08);
+      }
+
+      .notes {
+        display: grid;
+        gap: 12px;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .note {
+        background: #ffffff;
+        border-radius: 14px;
+        padding: 14px 16px;
+        border: 1px solid rgba(18, 32, 41, 0.1);
+        display: grid;
+        gap: 6px;
+      }
+
+      .note h3 {
+        margin: 0;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .note p {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .legend {
+        display: grid;
+        gap: 8px;
+        margin-top: 12px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .viz text {
+        cursor: help;
+        paint-order: stroke;
+        stroke: rgba(241, 236, 228, 0.85);
+        stroke-width: 2.6;
+      }
+
+      .viz .label-bg {
+        fill: rgba(241, 236, 228, 0.85);
+        stroke: rgba(15, 29, 36, 0.12);
+        stroke-width: 0.8;
+      }
+
+      .swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+
+      .swatch.axis {
+        background: var(--accent);
+      }
+
+      .swatch.magnus {
+        background: var(--accent-2);
+      }
+
+      .swatch.ssw {
+        background: var(--accent-3);
+      }
+
+      .footer {
+        margin-top: 18px;
+        color: rgba(246, 241, 234, 0.75);
+        font-size: 12px;
+        letter-spacing: 0.03em;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      svg {
+        width: 100%;
+        height: auto;
+      }
+
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <h1>Pitch Movement Drivers: Spin Axis, Magnus, SSW</h1>
+        <p>
+          Adjust Spin Axis (clockface), Spin Rate, Spin Efficiency, and SSW shift. Drag the ball to reposition it.
+        </p>
+      </header>
+
+      <div class="layout">
+        <div class="card">
+          <div class="badge">Trackman Concepts</div>
+          <div class="viz">
+            <svg id="spinViz" viewBox="0 0 560 520" aria-label="Spin axis and movement">
+              <defs>
+                <filter id="glow">
+                  <feGaussianBlur stdDeviation="1.8" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <filter id="ballShadow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feDropShadow dx="2" dy="10" stdDeviation="6" flood-color="#0a0e12" flood-opacity="0.3" />
+                </filter>
+                <radialGradient id="ballShade" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#fff8f0" />
+                  <stop offset="45%" stop-color="#f1e1d2" />
+                  <stop offset="100%" stop-color="#c9b1a0" />
+                </radialGradient>
+                <radialGradient id="ballHighlight" cx="30%" cy="25%" r="55%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
+                  <stop offset="50%" stop-color="#ffffff" stop-opacity="0.15" />
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+                </radialGradient>
+                <marker id="arrowHead" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+                  <path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)" />
+                </marker>
+                <marker id="arrowMagnus" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+                  <path d="M0,0 L10,5 L0,10 Z" fill="var(--accent-2)" />
+                </marker>
+                <marker id="arrowSSW" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+                  <path d="M0,0 L10,5 L0,10 Z" fill="var(--accent-3)" />
+                </marker>
+              </defs>
+
+              <circle cx="280" cy="280" r="200" fill="none" stroke="#d8d2c9" stroke-dasharray="2 10" opacity="0.2" />
+
+              <g id="ballGroup" filter="url(#ballShadow)">
+                <circle r="52" fill="url(#ballShade)" />
+                <circle r="52" fill="url(#ballHighlight)" />
+                <g id="seamGroup">
+                  <path d="M-36 -14 C-16 -38, 18 -44, 36 -34" fill="none" stroke="#b33a2c" stroke-width="3.2" stroke-linecap="round" />
+                  <path d="M-36 14 C-16 36, 18 44, 38 32" fill="none" stroke="#b33a2c" stroke-width="3.2" stroke-linecap="round" />
+                  <path d="M-22 -22 C-8 -6, 8 6, 22 22" fill="none" stroke="#b33a2c" stroke-width="2.2" stroke-linecap="round" opacity="0.65" />
+                </g>
+                <g id="wakeMarker">
+                  <circle cx="0" cy="-52" r="6" fill="var(--accent-3)" opacity="0.75" />
+                  <path d="M0,-52 L0,-68" stroke="var(--accent-3)" stroke-width="2" stroke-linecap="round" />
+                </g>
+              </g>
+
+              <line id="axisLine" x1="280" y1="280" x2="280" y2="180" stroke="var(--accent)" stroke-width="4" marker-end="url(#arrowHead)" filter="url(#glow)" />
+              <line id="magnusLine" x1="280" y1="280" x2="380" y2="280" stroke="var(--accent-2)" stroke-width="4" marker-end="url(#arrowMagnus)" filter="url(#glow)" />
+              <line id="sswLine" x1="280" y1="280" x2="360" y2="280" stroke="var(--accent-3)" stroke-width="3" stroke-dasharray="6 6" marker-end="url(#arrowSSW)" filter="url(#glow)" />
+
+              <text id="axisLabel" x="280" y="172" text-anchor="middle" font-size="12" fill="var(--accent)">
+                Spin Axis
+                <title>Orientation of spin vector; Magnus acts perpendicular to this.</title>
+              </text>
+              <text id="magnusLabel" x="380" y="266" text-anchor="middle" font-size="12" fill="var(--accent-2)">
+                Magnus Dir
+                <title>Movement direction from transverse spin (no SSW shift).</title>
+              </text>
+              <text id="sswLabel" x="360" y="262" text-anchor="middle" font-size="11" fill="var(--accent-3)">
+                SSW Dir
+                <title>Observed movement direction after SSW rotation.</title>
+              </text>
+            </svg>
+          </div>
+
+          <div class="controls">
+            <div class="control">
+              <label for="pitchSelect">Pitch</label>
+              <select id="pitchSelect">
+                <option value="custom" selected>Custom</option>
+                <option value="4S">4-Seam</option>
+                <option value="SI">Sinker</option>
+                <option value="CT">Cutter</option>
+                <option value="SL">Slider</option>
+                <option value="CB">Curveball</option>
+                <option value="CH">Changeup</option>
+              </select>
+            </div>
+
+            <div class="control">
+              <label for="axisRange">Spin Axis (deg)</label>
+              <input id="axisRange" type="range" min="0" max="360" value="0" />
+            </div>
+            <div class="control">
+              <label for="effRange">Spin Efficiency (%)</label>
+              <input id="effRange" type="range" min="0" max="100" value="85" />
+            </div>
+            <div class="control">
+              <label for="spinRange">Spin Rate (rpm)</label>
+              <input id="spinRange" type="range" min="1200" max="3200" value="2300" />
+            </div>
+            <div class="control">
+              <label for="sswRange">SSW Shift (deg)</label>
+              <input id="sswRange" type="range" min="-25" max="25" value="8" />
+            </div>
+            <div class="control">
+              <label for="sswToggle">SSW Vector</label>
+              <select id="sswToggle">
+                <option value="on" selected>On</option>
+                <option value="off">Off</option>
+              </select>
+            </div>
+            <div class="control">
+              <label for="resetBall">Ball Position</label>
+              <button id="resetBall" type="button">Reset Position</button>
+            </div>
+            <div class="hint">Drag the ball to reposition.</div>
+          </div>
+
+          <div class="readout">
+            <div id="axisReadout">Spin Axis: 0 deg</div>
+            <div id="spinReadout">Spin Rate: 2300 rpm</div>
+            <div id="effReadout">Spin Efficiency: 85%</div>
+            <div id="transReadout">Transverse Spin: 1955 rpm</div>
+            <div id="magnusReadout">Magnus Dir: 90 deg</div>
+            <div id="sswReadout">SSW Dir: 98 deg</div>
+            <div id="tooltipReadout">Tip: Hover labels for definitions; toggle SSW to compare.</div>
+          </div>
+
+          <div class="legend">
+            <span><span class="swatch axis"></span>Spin Axis</span>
+            <span><span class="swatch magnus"></span>Magnus Direction</span>
+            <span><span class="swatch ssw"></span>SSW Shift</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="badge">Notes</div>
+          <div class="notes">
+            <div class="note">
+              <h3>How To Read</h3>
+              <p>Spin Axis uses a clockface angle (0/360 = 12:00 backspin, 180 = 6:00 topspin). Angles increase clockwise.</p>
+            </div>
+            <div class="note">
+              <h3>Magnus Direction</h3>
+              <p>Magnus movement is perpendicular to Spin Axis; its direction is predicted by transverse spin.</p>
+            </div>
+            <div class="note">
+              <h3>Spin Efficiency</h3>
+              <p>Transverse Spin = Spin Rate x Spin Efficiency. The remainder is gyro spin.</p>
+            </div>
+            <div class="note">
+              <h3>SSW Shift</h3>
+              <p>SSW can rotate movement away from the pure Magnus direction. Toggle SSW to compare.</p>
+            </div>
+            <div class="note">
+              <h3>Seam Orientation</h3>
+              <p>Seams are aligned to Spin Axis; the yellow marker indicates the SSW-rotated wake side (conceptual).</p>
+            </div>
+            <div class="note">
+              <h3>Pitch Presets</h3>
+              <p>Presets are typical starting points. Adjust for pitcher-specific shapes.</p>
+            </div>
+            <div class="note">
+              <h3>Interaction</h3>
+              <p>Drag the ball to reposition and use Reset Position to snap it back to center.</p>
+            </div>
+            <div class="note">
+              <h3>Model Scope</h3>
+              <p>Directional visualization only. It does not simulate full flight with gravity or drag.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        Accuracy note: the vector relationships shown match standard Magnus and SSW direction logic. Provide your preferred constants if you want a calibrated model.
+      </div>
+    </div>
+
+    <script>
+      const axisRange = document.getElementById("axisRange");
+      const effRange = document.getElementById("effRange");
+      const spinRange = document.getElementById("spinRange");
+      const sswRange = document.getElementById("sswRange");
+      const sswToggle = document.getElementById("sswToggle");
+      const pitchSelect = document.getElementById("pitchSelect");
+      const resetBall = document.getElementById("resetBall");
+
+      const axisLine = document.getElementById("axisLine");
+      const magnusLine = document.getElementById("magnusLine");
+      const sswLine = document.getElementById("sswLine");
+      const axisLabel = document.getElementById("axisLabel");
+      const magnusLabel = document.getElementById("magnusLabel");
+      const sswLabel = document.getElementById("sswLabel");
+      const ballGroup = document.getElementById("ballGroup");
+      const seamGroup = document.getElementById("seamGroup");
+      const wakeMarker = document.getElementById("wakeMarker");
+      const axisReadout = document.getElementById("axisReadout");
+      const spinReadout = document.getElementById("spinReadout");
+      const effReadout = document.getElementById("effReadout");
+      const transReadout = document.getElementById("transReadout");
+      const magnusReadout = document.getElementById("magnusReadout");
+      const sswReadout = document.getElementById("sswReadout");
+      const tooltipReadout = document.getElementById("tooltipReadout");
+
+      const svg = document.getElementById("spinViz");
+      const viewBox = { width: 560, height: 520 };
+
+      const presets = {
+        "4S": { axis: 10, spin: 2400, eff: 90, ssw: 4 },
+        "SI": { axis: 35, spin: 2200, eff: 70, ssw: 8 },
+        "CT": { axis: 350, spin: 2400, eff: 75, ssw: 2 },
+        "SL": { axis: 290, spin: 2500, eff: 35, ssw: 6 },
+        "CB": { axis: 220, spin: 2600, eff: 55, ssw: 4 },
+        "CH": { axis: 25, spin: 1800, eff: 60, ssw: 6 }
+      };
+
+      const state = {
+        centerX: 280,
+        centerY: 280,
+        ballScale: 1.25,
+        dragging: false,
+        dragOffsetX: 0,
+        dragOffsetY: 0
+      };
+      let isHovering = false;
+      const defaultTip = "Tip: Hover labels for definitions; toggle SSW to compare.";
+
+      function polarToCartesian(cx, cy, r, deg) {
+        const rad = (deg - 90) * (Math.PI / 180);
+        return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function applyPreset(key) {
+        const preset = presets[key];
+        if (!preset) {
+          return;
+        }
+        axisRange.value = preset.axis;
+        spinRange.value = preset.spin;
+        effRange.value = preset.eff;
+        sswRange.value = preset.ssw;
+      }
+
+      function updateViz() {
+        const axisDeg = Number(axisRange.value);
+        const spinRate = Number(spinRange.value);
+        const eff = Number(effRange.value) / 100;
+        const sswShift = Number(sswRange.value);
+        const showSsw = sswToggle.value === "on";
+        const magnusDeg = (axisDeg + 90) % 360;
+        const sswDeg = (magnusDeg + sswShift + 360) % 360;
+
+        const transverseRpm = Math.round(spinRate * eff);
+        const magScale = clamp(transverseRpm / 2400, 0.4, 1.3);
+
+        const axisPoint = polarToCartesian(state.centerX, state.centerY, 120, axisDeg);
+        const magnusPoint = polarToCartesian(state.centerX, state.centerY, 126 * magScale, magnusDeg);
+        const sswPoint = polarToCartesian(state.centerX, state.centerY, 96 * magScale, sswDeg);
+
+        axisLine.setAttribute("x1", state.centerX);
+        axisLine.setAttribute("y1", state.centerY);
+        axisLine.setAttribute("x2", axisPoint.x);
+        axisLine.setAttribute("y2", axisPoint.y);
+
+        magnusLine.setAttribute("x1", state.centerX);
+        magnusLine.setAttribute("y1", state.centerY);
+        magnusLine.setAttribute("x2", magnusPoint.x);
+        magnusLine.setAttribute("y2", magnusPoint.y);
+
+        sswLine.setAttribute("x1", state.centerX);
+        sswLine.setAttribute("y1", state.centerY);
+        sswLine.setAttribute("x2", sswPoint.x);
+        sswLine.setAttribute("y2", sswPoint.y);
+        sswLine.style.opacity = showSsw ? "1" : "0";
+        sswLabel.style.opacity = showSsw ? "1" : "0";
+
+        axisLabel.setAttribute("x", axisPoint.x);
+        axisLabel.setAttribute("y", axisPoint.y - 10);
+        magnusLabel.setAttribute("x", magnusPoint.x);
+        magnusLabel.setAttribute("y", magnusPoint.y - 12);
+        sswLabel.setAttribute("x", sswPoint.x);
+        sswLabel.setAttribute("y", sswPoint.y - 10);
+
+        ballGroup.setAttribute("transform", `translate(${state.centerX} ${state.centerY}) scale(${state.ballScale})`);
+        seamGroup.setAttribute("transform", `rotate(${axisDeg})`);
+        wakeMarker.setAttribute("transform", `rotate(${sswDeg})`);
+
+        axisReadout.textContent = `Spin Axis: ${axisDeg.toFixed(0)} deg`;
+        spinReadout.textContent = `Spin Rate: ${spinRate} rpm`;
+        effReadout.textContent = `Spin Efficiency: ${Math.round(eff * 100)}%`;
+        transReadout.textContent = `Transverse Spin: ${transverseRpm} rpm`;
+        magnusReadout.textContent = `Magnus Dir: ${magnusDeg.toFixed(0)} deg`;
+        sswReadout.textContent = `SSW Dir: ${sswDeg.toFixed(0)} deg`;
+        if (!isHovering) {
+          tooltipReadout.textContent = showSsw
+            ? defaultTip
+            : "Tip: SSW off = pure Magnus direction.";
+        }
+      }
+
+      function svgPointFromEvent(event) {
+        const rect = svg.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width) * viewBox.width;
+        const y = ((event.clientY - rect.top) / rect.height) * viewBox.height;
+        return { x, y };
+      }
+
+      svg.addEventListener("pointerdown", (event) => {
+        if (!event.target.closest("#ballGroup")) {
+          return;
+        }
+        const point = svgPointFromEvent(event);
+        state.dragging = true;
+        state.dragOffsetX = point.x - state.centerX;
+        state.dragOffsetY = point.y - state.centerY;
+        svg.setPointerCapture(event.pointerId);
+      });
+
+      svg.addEventListener("pointermove", (event) => {
+        if (!state.dragging) {
+          return;
+        }
+        const point = svgPointFromEvent(event);
+        const nextX = clamp(point.x - state.dragOffsetX, 130, 430);
+        const nextY = clamp(point.y - state.dragOffsetY, 130, 430);
+        state.centerX = nextX;
+        state.centerY = nextY;
+        updateViz();
+      });
+
+      svg.addEventListener("pointerup", (event) => {
+        if (state.dragging) {
+          state.dragging = false;
+          svg.releasePointerCapture(event.pointerId);
+        }
+      });
+
+      pitchSelect.addEventListener("change", (event) => {
+        const value = event.target.value;
+        if (value !== "custom") {
+          applyPreset(value);
+        }
+        updateViz();
+      });
+
+      resetBall.addEventListener("click", () => {
+        state.centerX = 280;
+        state.centerY = 280;
+        updateViz();
+      });
+
+      const tipMap = new Map([
+        [axisLabel, "Spin Axis: orientation of spin; Magnus is perpendicular to this axis."],
+        [magnusLabel, "Magnus Dir: movement direction from transverse spin only."],
+        [sswLabel, "SSW Dir: movement direction after SSW rotation."]
+      ]);
+
+      tipMap.forEach((tip, label) => {
+        label.addEventListener("mouseenter", () => {
+          isHovering = true;
+          tooltipReadout.textContent = tip;
+        });
+        label.addEventListener("mouseleave", () => {
+          isHovering = false;
+          updateViz();
+        });
+      });
+
+      [axisRange, effRange, spinRange, sswRange, sswToggle].forEach((el) => {
+        el.addEventListener("input", updateViz);
+        el.addEventListener("change", updateViz);
+      });
+
+      updateViz();
+    </script>
+  </body>
+</html>
